@@ -76,8 +76,7 @@ app.MapGet("/weatherforecast", () =>
         .ToArray();
     return forecast;
 })
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+.WithName("GetWeatherForecast");
 
 // Login endpoint: returns JWT with role based on username
 app.MapPost("/auth/login", (LoginRequest req) =>
@@ -85,9 +84,9 @@ app.MapPost("/auth/login", (LoginRequest req) =>
     // Demo-only: accept any password; assign Admin role for 'admin'
     var role = string.Equals(req.Username, "admin", StringComparison.OrdinalIgnoreCase) ? "Admin" : "User";
 
-    var jwt = CreateJwt(req.Username, role, jwtSection["Issuer"]!, jwtSection["Audience"]!, signingKey);
+    var jwt = JwtTokenHelper.CreateJwt(req.Username, role, jwtSection["Issuer"]!, jwtSection["Audience"]!, signingKey);
     return Results.Ok(new { token = jwt });
-}).WithOpenApi();
+});
 
 // Protected endpoints
 app.MapGet("/me", (ClaimsPrincipal user) => new
@@ -108,21 +107,24 @@ record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
 
 record LoginRequest(string Username, string Password);
 
-static string CreateJwt(string username, string role, string issuer, string audience, SymmetricSecurityKey signingKey)
+static class JwtTokenHelper
 {
-    var claims = new List<Claim>
+    public static string CreateJwt(string username, string role, string issuer, string audience, SymmetricSecurityKey signingKey)
     {
-        new Claim(JwtRegisteredClaimNames.Sub, username),
-        new Claim(ClaimTypes.Name, username),
-        new Claim(ClaimTypes.Role, role)
-    };
-    var creds = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
-    var token = new JwtSecurityToken(
-        issuer: issuer,
-        audience: audience,
-        claims: claims,
-        expires: DateTime.UtcNow.AddHours(8),
-        signingCredentials: creds
-    );
-    return new JwtSecurityTokenHandler().WriteToken(token);
+        var claims = new List<Claim>
+        {
+            new Claim(JwtRegisteredClaimNames.Sub, username),
+            new Claim(ClaimTypes.Name, username),
+            new Claim(ClaimTypes.Role, role)
+        };
+        var creds = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);
+        var token = new JwtSecurityToken(
+            issuer: issuer,
+            audience: audience,
+            claims: claims,
+            expires: DateTime.UtcNow.AddHours(8),
+            signingCredentials: creds
+        );
+        return new JwtSecurityTokenHandler().WriteToken(token);
+    }
 }
